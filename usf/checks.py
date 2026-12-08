@@ -656,7 +656,6 @@ def check_administrative_state(url, lp_obj, lp_client, source_package=None):
 # Attachment filenames that read as a proposed fix even when the submitter
 # forgot to tick Launchpad's "patch" flag. Lives in attachments.py (#62)
 # so the content-fetching foundation and this metadata check agree.
-_PATCH_FILENAME_RE = attachments.PATCH_FILENAME_RE
 
 # Linked MPs in these states are no longer a review venue.
 _INACTIVE_MP_STATUSES = ("Rejected", "Superseded")
@@ -1141,7 +1140,7 @@ def check_nothing_to_sponsor(url, lp_obj, lp_client):
             return False
 
         for attachment in bug.attachments:
-            if attachment.type == "Patch" or _PATCH_FILENAME_RE.search(attachment.title or ""):
+            if attachments.is_contribution(attachment):
                 logger.debug(
                     "check_nothing_to_sponsor: found patch attachment %r.",
                     attachment.title,
@@ -1377,9 +1376,7 @@ def check_patch_in_comment(url, lp_obj, lp_client):
             for mp in bug.linked_merge_proposals
         ):
             return False
-        if any(
-            a.type == "Patch" or _PATCH_FILENAME_RE.search(a.title or "") for a in bug.attachments
-        ):
+        if any(attachments.is_contribution(a) for a in bug.attachments):
             return False
     except Exception as e:
         logger.debug("check_patch_in_comment: couldn't read the bug (%s).", e)
@@ -4415,6 +4412,23 @@ def check_missing_changelog_stanza(url, lp_obj, lp_client):
     )
 
 
+def _bug_has_debdiff(bug):
+    """#199: True when any contribution attachment on the bug touches
+    debian/; False when none does; None when one couldn't be fetched."""
+    try:
+        candidates = attachments.patch_attachments(bug)
+    except Exception as e:
+        logger.debug("_bug_has_debdiff: couldn't list attachments (%s).", e)
+        return None
+    for attachment in candidates:
+        text = attachments.attachment_text(attachment)
+        if text is None:
+            return None
+        if isinstance(text, str) and attachments.classify_diff(text)["debian_paths"]:
+            return True
+    return False
+
+
 def check_patch_not_debdiff(url, lp_obj, lp_client):
     """
     Check 10: a plain code patch attached to a bug isn't sponsorable as-is
@@ -4484,6 +4498,19 @@ def check_patch_not_debdiff(url, lp_obj, lp_client):
     if not info["other_paths"]:
         logger.debug(
             "check_patch_not_debdiff: no file paths recognized in %r; skipping.",
+            getattr(attachment, "title", "?"),
+        )
+        return False
+    # #199 (seb128): a plain patch next to debdiffs is supplementary (a
+    # DEP-3 patch shown separately, say) -- only ask for a debdiff when
+    # the bug has none at all.
+    has_debdiff = _bug_has_debdiff(bug)
+    if has_debdiff is None:
+        return None
+    if has_debdiff:
+        logger.debug(
+            "check_patch_not_debdiff: %r is a plain patch, but the bug also "
+            "carries a debdiff; not asking for one.",
             getattr(attachment, "title", "?"),
         )
         return False

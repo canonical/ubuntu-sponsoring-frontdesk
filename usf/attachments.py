@@ -32,6 +32,22 @@ logger = logging.getLogger(__name__)
 # checks.check_nothing_to_sponsor (this module is a leaf import for
 # checks.py, so the regex lives here).
 PATCH_FILENAME_RE = re.compile(r"\.(debdiff|diff|patch)(\.gz)?$", re.IGNORECASE)
+# #199 (live, orca bug #2190891): debdiffs attached as "Unspecified" with a
+# descriptive title ("resolute 50.3-0ubuntu0.2 debdiff") and a .txt file.
+_DEBDIFF_WORD_RE = re.compile(r"\bdebdiff\b", re.IGNORECASE)
+
+
+def is_contribution(attachment):
+    """Whether an attachment looks like a contribution: the Patch flag, a
+    patch-shaped filename in its title, or the word "debdiff" in its title
+    (#199). Its content is still checked for being a usable diff."""
+    title = attachment.title or ""
+    return (
+        attachment.type == "Patch"
+        or bool(PATCH_FILENAME_RE.search(title))
+        or bool(_DEBDIFF_WORD_RE.search(title))
+    )
+
 
 # seb128 (2026-07-11): real debdiffs are small -- people use an MP or a
 # PPA/tarball for new upstream versions -- so just skip anything bigger;
@@ -73,14 +89,10 @@ def focused(bug, attachment, text):
 
 
 def patch_attachments(bug):
-    """The bug's attachments that look like contributions (Patch flag set,
-    or a patch-shaped filename), in Launchpad's order (oldest first).
-    Propagates exceptions -- callers decide their own None handling."""
-    result = []
-    for attachment in bug.attachments:
-        if attachment.type == "Patch" or PATCH_FILENAME_RE.search(attachment.title or ""):
-            result.append(attachment)
-    return result
+    """The bug's attachments that look like contributions
+    (is_contribution), in Launchpad's order (oldest first). Propagates
+    exceptions -- callers decide their own None handling."""
+    return [attachment for attachment in bug.attachments if is_contribution(attachment)]
 
 
 def attachment_text(attachment):

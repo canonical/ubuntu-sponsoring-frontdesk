@@ -136,7 +136,7 @@ debdiffs all target one series gets the plain comment, without headings.
 | 7 | [Newer series first](#check-7-newer-series-first) | MP + bug | An SRU with no evidence the fix landed in the development release or newer supported series. Evidence can be a task status, a linked MP, a patch attachment, or the bug text. | question / verify. Runs late in the pass because it can spend an LLM call. |
 | 8 | [Direct source edit](#check-8-direct-source-edit) | MP + bug | Files outside `debian/` edited directly instead of via `debian/patches`. Merges, new upstream versions and native packages are exempt. | incomplete. |
 | 9 | [Missing changelog entry](#check-9-missing-changelog-entry) | MP | The diff adds no `debian/changelog` entry. | incomplete. |
-| 10 | [Plain patch, not a debdiff](#check-10-plain-patch-not-a-debdiff) | bug | The attached patch touches no `debian/` file, so it isn't sponsorable as-is. | incomplete. |
+| 10 | [Plain patch, not a debdiff](#check-10-plain-patch-not-a-debdiff) | bug | The attached patch touches no `debian/` file, so it isn't sponsorable as-is -- and no other attachment is a debdiff (#199). | incomplete. |
 | 11 | [PPA version suffix](#check-11-ppa-version-suffix) | MP + bug | The proposed version carries a `~ppaN` suffix. | incomplete. |
 | 12 | [XSBC-Original-Maintainer](#check-12-xsbc-original-maintainer) | MP + bug | A package's first Ubuntu delta whose `debian/control` doesn't preserve the Debian maintainer. | question / advisory. |
 | 13 | [SRU version convention](#check-13-sru-version-convention) | MP + bug | The SRU version string doesn't follow the recommended convention. Delegates to `ubuntu-lint`; silently skipped when `python3-ubuntu-lint` isn't installed. | question / advisory. Skipped when Check 6 already bounced the version. |
@@ -355,7 +355,11 @@ changes edit" for an MP, "The attached debdiff edits" for a bug).
 
 ### Check 10: plain patch, not a debdiff
 
-`check_patch_not_debdiff`, design #63.
+`check_patch_not_debdiff`, design #63/#199. Only when the bug carries no
+debdiff at all: a plain patch next to debdiffs is supplementary (#199). An
+attachment counts as a contribution when it is flagged as a patch, its title
+ends in `.debdiff`/`.diff`/`.patch`, or its title contains the word "debdiff"
+(#199).
 
 > The attachment is a plain code patch. Thank you for working on a fix! To
 > be ready for sponsoring it needs to be turned into a source package update

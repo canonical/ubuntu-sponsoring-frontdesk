@@ -679,3 +679,63 @@ def test_link_attachment_still_counts_as_something_to_sponsor():
         attachments=[_link()],
     )
     assert checks.check_nothing_to_sponsor(URL, bug, _LP()) is False
+
+
+# --- #199 (live, orca bug #2190891) ---------------------------------------------
+
+_ORCA_DEBDIFF = """\
+diff -Nru orca-51.0/debian/changelog orca-51.0/debian/changelog
+--- orca-51.0/debian/changelog\t2026-11-01 10:00:00.000000000 +0000
++++ orca-51.0/debian/changelog\t2026-11-20 10:00:00.000000000 +0000
+@@ -1,3 +1,9 @@
++orca (51.0-1ubuntu1.1) stonking; urgency=medium
++
++  * Ignore a closed AT-SPI connection (LP: #2190891)
++
++ -- A B <a@b.com>  Fri, 20 Nov 2026 10:00:00 +0000
++
+ orca (51.0-1ubuntu1) stonking; urgency=medium
+"""
+_ORCA_PATCH = """\
+Description: Ignore a closed AT-SPI connection when deregistering
+--- a/src/orca/clipboard.py
++++ b/src/orca/clipboard.py
+@@ -1 +1 @@
+-a
++b
+"""
+
+
+def _orca(patch_last=False):
+    debdiffs = [
+        FakeAttachment("resolute 50.3-0ubuntu0.2 debdiff", content=_ORCA_DEBDIFF),
+        FakeAttachment("stonking 51.0-1ubuntu1.1 debdiff (corrected)", content=_ORCA_DEBDIFF),
+    ]
+    patch = FakeAttachment("DEP-3 patch (50.3)", type="Patch", content=_ORCA_PATCH)
+    logs = FakeAttachment("verification logs and repro scripts", content="not a diff")
+    atts = debdiffs + [logs, patch] if patch_last else [debdiffs[0], patch, logs, debdiffs[1]]
+    return _bug(atts)
+
+
+def test_a_title_saying_debdiff_is_a_contribution():
+    titles = [a.title for a in attachments.patch_attachments(_orca())]
+    assert "resolute 50.3-0ubuntu0.2 debdiff" in titles
+    assert "verification logs and repro scripts" not in titles
+
+
+def test_the_debdiff_is_reviewed_rather_than_the_plain_patch():
+    attachment, _text = attachments.review_target(_orca())
+    assert attachment.title == "stonking 51.0-1ubuntu1.1 debdiff (corrected)"
+
+
+def test_a_plain_patch_next_to_a_debdiff_is_not_flagged():
+    # Even when it's the newest contribution (#199, seb128's rule).
+    bug = _orca(patch_last=True)
+    client = FakeTriageClient(objects={})
+    assert checks.check_patch_not_debdiff("u", bug, client) is False
+
+
+def test_a_plain_patch_alone_is_still_flagged():
+    bug = _bug([FakeAttachment("DEP-3 patch (50.3)", type="Patch", content=_ORCA_PATCH)])
+    finding = checks.check_patch_not_debdiff("u", bug, FakeTriageClient(objects={}))
+    assert finding.tier == "incomplete"

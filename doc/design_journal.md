@@ -5082,3 +5082,32 @@ each action reaching Launchpad.
 * Tests: the live shape is quiet, a failed lookup is inconclusive, no
   fetch when the diff adds the field, the .dsc parsing with and without
   the field, no publication. Not yet deployed.
+
+## 199. Debdiffs Named Only in the Title; a Plain Patch Beside Them Is Fine
+
+* **Found live in seb128's production pass** (orca bug #2190891): Check 10
+  asked for a debdiff because "DEP-3 patch (50.3)" is a plain code patch
+  -- on a bug carrying debdiffs for resolute, stonking (plus a corrected
+  one) and tenacious. Those debdiffs were invisible: attached as
+  "Unspecified" with titles like "resolute 50.3-0ubuntu0.2 debdiff" and
+  `.txt` files, they matched neither the Patch flag nor the
+  `.debdiff/.diff/.patch` title rule. The plain patch, flagged Patch,
+  was the only contribution the bot saw.
+* **Changes** (agreed with seb128):
+  - An attachment whose title contains the word "debdiff" is a
+    contribution too (`attachments.is_contribution`, now the one test
+    used everywhere: review targets, Check 1b, Check 18). Its content is
+    still checked for being a usable diff. Free: titles are already
+    loaded. Sniffing every plain-text attachment's content would catch
+    more but download logs on many bugs; not done until more cases show.
+  - seb128's rule for Check 10: a plain patch is only flagged when no
+    contribution attachment on the bug touches debian/ -- a plain patch
+    next to debdiffs is supplementary, even when it's the newest.
+  No wording change. On orca the debdiffs are now reviewed per series and
+  the plain patch is ignored.
+* Tests: the live attachment set -- titles recognised, the corrected
+  debdiff is the review target, a plain patch beside debdiffs (even
+  newest) is quiet, one alone still fires. Not yet deployed.
+* Also: the sandbox checkout was found rolled back to #155 (as once
+  before) while making this change; reset to GitHub's main (#198) and
+  the change redone on it.
