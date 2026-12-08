@@ -5108,6 +5108,3 @@ each action reaching Launchpad.
 * Tests: the live attachment set -- titles recognised, the corrected
   debdiff is the review target, a plain patch beside debdiffs (even
   newest) is quiet, one alone still fires. Not yet deployed.
-* Also: the sandbox checkout was found rolled back to #155 (as once
-  before) while making this change; reset to GitHub's main (#198) and
-  the change redone on it.
